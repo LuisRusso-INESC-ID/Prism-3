@@ -8,6 +8,10 @@ from coords import tables
 
 
 def bfs(ptab, otab):
+    return distances(ptab, otab)[0]
+
+
+def distances(ptab, otab):
     osize = otab.shape[0]
     size = ptab.shape[0] * osize
     dist = np.full(size, -1, dtype=np.int8)
@@ -17,14 +21,13 @@ def bfs(ptab, otab):
     while True:
         front = np.flatnonzero(dist == d)
         p, o = np.divmod(front, osize)
-        new = 0
         for j in range(ptab.shape[1]):
             nb = ptab[p, j].astype(np.int64) * osize + otab[o, j]
             nb = nb[dist[nb] < 0]
             dist[nb] = d + 1
         new = int(np.count_nonzero(dist == d + 1))
         if new == 0:
-            return counts
+            return counts, dist
         counts.append(new)
         d += 1
 
