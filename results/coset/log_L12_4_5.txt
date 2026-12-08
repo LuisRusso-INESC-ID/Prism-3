@@ -1,0 +1,2 @@
+list slack 8 worker 5: 30 cosets
+  bound 15: 30

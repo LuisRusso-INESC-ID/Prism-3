@@ -1,6 +1,6 @@
 PY = .venv/bin/python
 
-.PHONY: test lint paper
+.PHONY: test lint paper tables
 
 test:
 	$(PY) -m unittest discover -s tests -t .
@@ -16,3 +16,11 @@ paper:
 
 ida: ida.c
 	gcc -O3 -march=native -o ida ida.c
+
+coset: coset.c
+	gcc -O3 -march=native -o coset coset.c
+
+tables:
+	$(PY) export.py h q
+	$(PY) export_coset.py
+	$(PY) symmetry.py 4

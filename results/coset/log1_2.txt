@@ -1,0 +1,6 @@
+canon slack 1 worker 2: 27352 cosets
+  bound 16: 817
+  bound 17: 134767
+  bound 18: 160519
+  bound 19: 29868
+  bound 20: 636

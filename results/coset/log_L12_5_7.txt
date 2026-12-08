@@ -1,0 +1,3 @@
+list slack 7 worker 7: 270 cosets
+  bound 15: 266
+  bound 16: 4
