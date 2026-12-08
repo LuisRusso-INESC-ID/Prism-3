@@ -1,0 +1,3 @@
+list slack 4 worker 0: 8738 cosets
+  bound 15: 4340
+  bound 16: 4398
