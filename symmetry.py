@@ -13,6 +13,7 @@ import numpy as np
 from coords import metric_moves
 from export_coset import coset_tables
 from pieces import Pieces, compose, inverse
+from prism import ends
 from twophase import phase1
 
 N = 3
@@ -42,12 +43,14 @@ def face_of(p, cycle):
 def sticker_perm(p, kind):
     vm = vertex_map(kind)
     out = [0] * len(p.stickers)
+    label = {ends(e, N): e for e in p.edge_faces}
     for k, s in enumerate(p.stickers):
         f = face_of(p, [vm(v) for v in p.faces[s[1]]])
         if s[0] == "c":
             t = ("c", f, vm(s[2]))
         else:
-            t = ("e", f, frozenset(vm(v) for v in s[2]))
+            img = frozenset(vm(v) for v in ends(s[2], N))
+            t = ("e", f, label[img])
         out[k] = p.index[t]
     return out
 

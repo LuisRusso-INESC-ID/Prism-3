@@ -24,7 +24,7 @@ def metric_moves(P, metric):
     out = []
     for f, m in P.p.moves.items():
         p = len(P.p.faces[f])
-        powers = [1, p - 1] if metric == "q" else range(1, p)
+        powers = {1, p - 1} if metric == "q" else range(1, p)
         x = m
         pw = {1: m}
         for k in range(2, p):

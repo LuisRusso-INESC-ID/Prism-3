@@ -10,20 +10,33 @@ def faces(n):
     return out
 
 
-def edges_of(cycle):
-    p = len(cycle)
-    return [
-        frozenset((cycle[k], cycle[(k + 1) % p])) for k in range(p)
-    ]
+def face_edges(n):
+    out = {"T": [("u", i) for i in range(n)]}
+    out["B"] = [("d", (-i - 1) % n) for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n
+        out[f"S{i}"] = [("u", i), ("v", i), ("d", i), ("v", j)]
+    return out
+
+
+def ends(e, n):
+    kind, i = e
+    j = (i + 1) % n
+    if kind == "u":
+        return frozenset((("t", i), ("t", j)))
+    if kind == "d":
+        return frozenset((("b", i), ("b", j)))
+    return frozenset((("t", i), ("b", i)))
 
 
 class Prism:
     def __init__(self, n, centres=False):
         self.n = n
         self.faces = faces(n)
+        self.fedges = face_edges(n)
         self.edge_faces = {}
-        for f, cyc in self.faces.items():
-            for e in edges_of(cyc):
+        for f, es in self.fedges.items():
+            for e in es:
                 self.edge_faces.setdefault(e, []).append(f)
         self.stickers = self.make_stickers(centres)
         self.index = {s: k for k, s in enumerate(self.stickers)}
@@ -33,7 +46,7 @@ class Prism:
         out = []
         for f, cyc in self.faces.items():
             out += [("c", f, v) for v in cyc]
-            out += [("e", f, e) for e in edges_of(cyc)]
+            out += [("e", f, e) for e in self.fedges[f]]
             if centres:
                 out.append(("z", f))
         return out
@@ -44,7 +57,7 @@ class Prism:
 
     def turn(self, f):
         cyc = self.faces[f]
-        es = edges_of(cyc)
+        es = self.fedges[f]
         p = len(cyc)
         nb = [self.other(f, e) for e in es]
         img = {}

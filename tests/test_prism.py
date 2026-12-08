@@ -35,7 +35,7 @@ class Blocks(unittest.TestCase):
 
 class Invariants(unittest.TestCase):
     def test_moves(self):
-        for n in range(3, 9):
+        for n in range(2, 9):
             P = Pieces(n)
             for m in P.p.moves.values():
                 cs, es = P.view(m)
@@ -47,7 +47,7 @@ class Invariants(unittest.TestCase):
 
 class Orders(unittest.TestCase):
     def test_full(self):
-        for n in range(3, 7):
+        for n in range(2, 7):
             faces = ["T", "B"] + [f"S{i}" for i in range(n)]
             self.assertEqual(group(n, faces).order(), bound(n))
 
@@ -55,6 +55,7 @@ class Orders(unittest.TestCase):
         self.assertEqual(bound(4), 43252003274489856000)
 
     def test_belt(self):
+        self.assertEqual(group(2, ["S0", "S1"]).order(), 48)
         for n in range(3, 7):
             g = group(n, [f"S{i}" for i in range(n)]).order()
             index = 1 if n % 2 else 2 ** (3 * n - 1)
@@ -72,6 +73,13 @@ class Distances(unittest.TestCase):
             counts = bfs(pt, ot)
             self.assertEqual(sum(counts), 174960)
             self.assertEqual(len(counts) - 1, god)
+
+    def test_corners_cylinder(self):
+        for metric in ("h", "q"):
+            _, pt, ot = tables(2, "c", metric)
+            counts = bfs(pt, ot)
+            self.assertEqual(sum(counts), 648)
+            self.assertEqual(len(counts) - 1, 8)
 
     def test_counting_cube(self):
         self.assertEqual(counting(4, "h")[0], 18)

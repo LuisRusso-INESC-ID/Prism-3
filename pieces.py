@@ -30,10 +30,9 @@ class Pieces:
         p = self.p
         order = [ref]
         while len(order) < 3:
-            cyc = p.faces[order[-1]]
-            k = cyc.index(v)
-            e = frozenset((v, cyc[k - 1]))
-            order.append(p.other(order[-1], e))
+            f = order[-1]
+            k = p.faces[f].index(v)
+            order.append(p.other(f, p.fedges[f][k - 1]))
         return order
 
     def edge_stickers(self):
@@ -41,16 +40,13 @@ class Pieces:
         n = p.n
         out = []
         for i in range(n):
-            j = (i + 1) % n
-            top = frozenset((("t", i), ("t", j)))
-            out.append([("T", top), (f"S{i}", top)])
+            out.append([("T", ("u", i)), (f"S{i}", ("u", i))])
         for i in range(n):
-            j = (i + 1) % n
-            bot = frozenset((("b", i), ("b", j)))
-            out.append([("B", bot), (f"S{i}", bot)])
+            out.append([("B", ("d", i)), (f"S{i}", ("d", i))])
         for i in range(n):
-            ver = frozenset((("t", i), ("b", i)))
-            out.append([(f"S{i}", ver), (f"S{(i - 1) % n}", ver)])
+            out.append(
+                [(f"S{i}", ("v", i)), (f"S{(i - 1) % n}", ("v", i))]
+            )
         return [[p.index[("e", f, e)] for f, e in x] for x in out]
 
     def view(self, m):
