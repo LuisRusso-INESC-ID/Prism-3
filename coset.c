@@ -1,5 +1,6 @@
 /* Upper bounds for Rubik(Prism_3) in FTM, one coset of
- * H = <T, B, S_i^2> at a time.
+ * H = <T, B, S_i^2> at a time.  Compiled with -DQTM it works in
+ * QTM, where S_i^2 costs 2 and the searches are weighted.
  *
  * For a right coset c = H r, every word for x = h r can be
  * written p h' with H p = c.  Taking the phase-1 words p of length
@@ -26,7 +27,7 @@
 static int32_t *cp, *co, *ep, *eo;
 static int32_t *pco, *ppar, *pec, *hcp, *htb, *hvt;
 static int8_t *d1;
-static int face[NM], inv[NM], start;
+static int face[NM], inv[NM], start, cost[NM], hcost[NH];
 static int fact[10] = {1, 1, 2, 6, 24, 120, 720, 5040, 40320,
                        362880};
 
@@ -70,6 +71,14 @@ static void setup(void)
     int iv[NM] = {1, 0, 3, 2, 6, 5, 4, 9, 8, 7, 12, 11, 10};
     memcpy(face, fc, sizeof fc);
     memcpy(inv, iv, sizeof iv);
+    for (int m = 0; m < NM; m++)
+        cost[m] = 1;
+    for (int j = 0; j < NH; j++)
+        hcost[j] = 1;
+#ifdef QTM
+    cost[5] = cost[8] = cost[11] = 2;
+    hcost[4] = hcost[5] = hcost[6] = 2;
+#endif
 }
 
 static state apply(state s, int m)
@@ -85,6 +94,44 @@ static int cmove(int c, int m)
     int p = rest % 2, k = rest / 2;
     return (pco[k * NM + m] * 2 + (p ^ ppar[m])) * NE
            + pec[e * NM + m];
+}
+
+/* Phase-1 distances with the move costs, by Dial's algorithm. */
+static void weighted_d1(void)
+{
+    int8_t *d = malloc(NCOSET);
+    memset(d, -1, NCOSET);
+    int *b[3], nb[3] = {0, 0, 0};
+    for (int i = 0; i < 3; i++)
+        b[i] = malloc(NCOSET / 2 * sizeof(int));
+    d[start] = 0;
+    b[0][nb[0]++] = start;
+    for (int level = 0; nb[0] + nb[1] + nb[2] > 0; level++) {
+        int k = level % 3, n = nb[k];
+        nb[k] = 0;
+        for (int i = 0; i < n; i++) {
+            int c = b[k][i];
+            if (d[c] != level)
+                continue;
+            for (int m = 0; m < NM; m++) {
+                int c2 = cmove(c, m), l2 = level + cost[m];
+                if (d[c2] >= 0 && d[c2] <= l2)
+                    continue;
+                d[c2] = l2;
+                b[l2 % 3][nb[l2 % 3]++] = c2;
+            }
+        }
+    }
+    for (int i = 0; i < 3; i++)
+        free(b[i]);
+#ifndef QTM
+    if (memcmp(d, d1, NCOSET)) {
+        fprintf(stderr, "phase-1 table differs\n");
+        exit(1);
+    }
+#endif
+    free(d1);
+    d1 = d;
 }
 
 static void unrank(int r, int n, int *out)
@@ -153,22 +200,28 @@ static void add_source(int code, int len)
     srclen[nsrc++] = len;
 }
 
-static void dfs(int c, state s, int g, int budget)
+/* g is the cost of the word so far and k its number of moves */
+static void dfs2(int c, state s, int g, int budget, int k)
 {
     if (c == start) {
         add_source(hcode(s), g);
-        if (g > 0)
+        if (k > 0)
             return;
     }
     for (int m = 0; m < NM; m++) {
-        if (g > 0 && face[m] == face[path[g - 1]])
+        if (k > 0 && face[m] == face[path[k - 1]])
             continue;
-        int c2 = cmove(c, m);
-        if (d1[c2] > budget - g - 1)
+        int c2 = cmove(c, m), g2 = g + cost[m];
+        if (d1[c2] > budget - g2)
             continue;
-        path[g] = m;
-        dfs(c2, apply(s, m), g + 1, budget);
+        path[k] = m;
+        dfs2(c2, apply(s, m), g2, budget, k + 1);
     }
+}
+
+static void dfs(int c, state s, int g, int budget)
+{
+    dfs2(c, s, g, budget, 0);
 }
 
 static int rword[32], rlen;
@@ -179,7 +232,7 @@ static state representative(int c)
     while (c != start) {
         for (int m = 0; m < NM; m++) {
             int c2 = cmove(c, m);
-            if (d1[c2] == d1[c] - 1) {
+            if (d1[c2] == d1[c] - cost[m]) {
                 q[n++] = m;
                 c = c2;
                 break;
@@ -198,7 +251,7 @@ static state representative(int c)
 static int32_t *cid, *nbr, *hpar;
 static int8_t *hgen;
 static uint8_t *hd;
-static int *front, *next;
+static int *bucket[3];
 
 static int hstep(int x, int j)
 {
@@ -256,35 +309,35 @@ static int bound(void)
     qsort(order, nsrc, sizeof *order, cmp_len);
     memset(hd, 0xff, HORDER);
     long seen = 0;
-    int nf = 0, k = 0, level = 0, last = 0;
-    while (nf > 0 || k < nsrc) {
+    int nb[3] = {0, 0, 0}, k = 0, last = 0;
+    for (int level = 0; nb[0] + nb[1] + nb[2] > 0 || k < nsrc;
+         level++) {
+        int *cur = bucket[level % 3];
         while (k < nsrc && srclen[order[k]] == level) {
             int x = cid[src[order[k++]]];
-            if (hd[x] == 0xff) {
+            if (hd[x] > level) {
+                seen += hd[x] == 0xff;
                 hd[x] = level;
-                front[nf++] = x;
-                seen++;
+                cur[nb[level % 3]++] = x;
             }
         }
-        if (nf > 0)
+        int n = nb[level % 3];
+        nb[level % 3] = 0;
+        for (int i = 0; i < n; i++) {
+            int x = cur[i];
+            if (hd[x] != level)
+                continue;
             last = level;
-        int nn = 0;
-        for (int i = 0; i < nf; i++) {
-            const int32_t *nb = nbr + (size_t)front[i] * NH;
+            const int32_t *ny = nbr + (size_t)x * NH;
             for (int j = 0; j < NH; j++) {
-                int y = nb[j];
-                if (hd[y] == 0xff) {
-                    hd[y] = level + 1;
-                    next[nn++] = y;
-                    seen++;
-                }
+                int y = ny[j], l2 = level + hcost[j];
+                if (hd[y] <= l2)
+                    continue;
+                seen += hd[y] == 0xff;
+                hd[y] = l2;
+                bucket[l2 % 3][nb[l2 % 3]++] = y;
             }
         }
-        int *t = front;
-        front = next;
-        next = t;
-        nf = nn;
-        level++;
     }
     free(order);
     return seen == HORDER ? last : -1;
@@ -329,8 +382,10 @@ static void run_one(int c, int slack, long *hist, FILE *out,
     long tight = 0;
     for (int y = 0; y < HORDER; y++)
         tight += hd[y] == b;
-    if (out)
+    if (out) {
         fprintf(out, "%d %d %d %ld\n", c, d1[c], b, tight);
+        fflush(out);
+    }
     if (hard && b >= hardmin)
         dump(b, hard, hardcap);
 }
@@ -347,14 +402,17 @@ int main(int argc, char **argv)
     setup();
     compact();
     hd = malloc(HORDER);
-    front = malloc(HORDER * sizeof *front);
-    next = malloc(HORDER * sizeof *next);
+    for (int i = 0; i < 3; i++)
+        bucket[i] = malloc(HORDER * sizeof(int));
+    weighted_d1();
     long hist[64] = {0}, count = 0;
     FILE *out = argc > 5 ? fopen(argv[5], "w") : NULL;
-    if (!strcmp(argv[1], "canon")) {
-        int n = 218814;
-        int32_t *canon = load("canon", n * 4);
-        int32_t *weight = load("weight", n * 4);
+    if (!strncmp(argv[1], "canon", 5)) {
+        const char *name = argv[1][5] ? "canon0" : "canon";
+        int n = argv[1][5] ? 218846 : 218814;
+        int32_t *canon = load(name, n * 4);
+        int32_t *weight = load(argv[1][5] ? "weight0" : "weight",
+                               n * 4);
         for (int i = worker; i < n; i += workers) {
             run_one(canon[i], slack, hist, out, weight[i]);
             count++;

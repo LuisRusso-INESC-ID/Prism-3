@@ -5,3 +5,8 @@ tables/
 /ida
 /coset
 /coset_new
+/coset_q
+android/build/
+android/app/build/
+android/.gradle/
+*.jks

@@ -2,7 +2,8 @@
 
 Writes tables/canon.bin: the cosets at phase-1 distance at least
 MIN that are the smallest in their class under the 12 symmetries,
-and tables/weight.bin: the size of each class.
+and tables/weight.bin: the size of each class.  For MIN other than
+4 the files are canonMIN.bin and weightMIN.bin.
 """
 
 import sys
@@ -143,8 +144,9 @@ def main(minimum, out=Path("tables")):
             for c in canon
         ]
     )
-    canon.astype(np.int32).tofile(out / "canon.bin")
-    weight.astype(np.int32).tofile(out / "weight.bin")
+    tag = "" if minimum == 4 else str(minimum)
+    canon.astype(np.int32).tofile(out / f"canon{tag}.bin")
+    weight.astype(np.int32).tofile(out / f"weight{tag}.bin")
     print(
         "cosets",
         len(idx),
