@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rubik's Prisms</title>
+<style>
+/* VOICE everyday: a toy beside a paper
+   IDEA the flat diagram of the paper, made live
+   PICTURE the belt of squares between the T and B strips, large;
+     stickers with arrows are buttons
+   COLOUR white ground (night #131313), black frame, cube colours
+   TYPE the system sans, 800 for the title
+   LAYOUT title, picture, controls, moves; one column at any width */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#131313);
+  --ink:light-dark(#111111,#ececec);
+  --soft:light-dark(#5b5b5b,#a8a8a8);
+  --line:light-dark(#d9d9d9,#3a3a3a);
+  --panel:light-dark(#f4f4f4,#1d1d1d);
+  --accent:#0045ad}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);
+  font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+main{max-width:1100px;margin:0 auto;
+  padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;
+  letter-spacing:-.02em;margin:0 0 6px;font-weight:800}
+.lead{color:var(--soft);margin:0 0 20px;max-width:64ch}
+.prism{width:100%;height:auto;display:block;
+  touch-action:manipulation;user-select:none}
+.prism .sticker{stroke-width:.03;transition:fill .2s,stroke .2s}
+.prism .centre{stroke:#000;stroke-width:.035}
+.prism .line{fill:none;stroke:#000;stroke-width:.035;
+  pointer-events:none}
+.prism .key{cursor:pointer;outline:none;
+  -webkit-tap-highlight-color:transparent}
+.prism .key:hover{filter:brightness(1.15)}
+.prism .key:focus-visible{stroke:var(--accent);stroke-width:.1}
+.prism .arrow{fill:none;stroke-linecap:round;pointer-events:none}
+.prism .arrow.casing{stroke:#fff;stroke-width:.17}
+.prism .arrow.ink{stroke:#000;stroke-width:.08}
+.prism .head{fill:#000;stroke:#fff;stroke-width:.05;
+  stroke-linejoin:round;pointer-events:none}
+.prism .hot.ink{stroke:var(--accent)}
+.prism .hot.head{fill:var(--accent)}
+.prism text{font:800 .5px system-ui,sans-serif;
+  pointer-events:none;text-anchor:middle;dominant-baseline:central}
+.prism text.face{font-size:.62px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  margin:20px 0 12px}
+button,select{font:600 16px system-ui,sans-serif;min-height:44px;
+  padding:0 16px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);color:var(--ink);cursor:pointer}
+select{padding:0 10px}
+button:hover{border-color:var(--soft)}
+button:focus-visible,select:focus-visible{
+  outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.status{margin-left:auto;font-weight:600;white-space:nowrap}
+.moves{background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:12px 14px;min-height:52px;
+  font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;
+  overflow-wrap:anywhere}
+.moves:empty::before{content:"No moves yet.";color:var(--soft);
+  font-family:system-ui,sans-serif}
+.help{color:var(--soft);font-size:14px;margin-top:14px}
+kbd{font:13px ui-monospace,Menlo,monospace;padding:1px 5px;
+  border:1px solid var(--line);border-radius:4px}
+@media(max-width:600px){.status{margin-left:0;width:100%}}
+.app h1,.app .lead,.app .help{display:none}
+.app main{max-width:none;padding:8px;display:flex;gap:12px;
+  height:100svh;align-items:flex-start}
+.app .prism{flex:none;width:72vw;max-height:100%}
+.app .side{flex:1;min-width:0;overflow-y:auto;max-height:100%}
+.app .bar{gap:6px;margin:0 0 8px}
+.app button,.app select{min-height:40px;padding:0 10px;
+  font-size:15px}
+.app .status{margin-left:0;width:100%}
+</style>
+</head>
+<body>
+<main>
+<h1>Rubik's Prisms</h1>
+<p class="lead">The flat diagram of the paper, playable.  The
+squares form a belt that wraps around, between the strips of the
+top and bottom faces.  Press a sticker where an arrow starts to
+turn its face that way.  On Android, try the <a
+href="https://github.com/LuisRusso-INESC-ID/Prism-3/releases"
+>app</a>.</p>
+<svg class="prism" id="prism" role="group"
+  aria-label="Prism picture; stickers with arrows turn faces">
+</svg>
+<div class="side">
+<div class="bar">
+  <select id="size" aria-label="Number of squares"></select>
+  <button id="undo" type="button">Undo</button>
+  <button id="scramble" type="button">Scramble</button>
+  <button id="reset" type="button">Reset</button>
+  <span class="status" id="status" aria-live="polite"></span>
+</div>
+<div class="moves" id="moves" aria-label="Moves so far"></div>
+<p class="help">Keys: <kbd>T</kbd> and <kbd>B</kbd> turn the top
+and bottom, <kbd>0</kbd> to <kbd>7</kbd> turn the squares
+<i>S</i><sub>0</sub> to <i>S</i><sub>7</sub>; hold
+<kbd>Shift</kbd> to turn the other way.  <kbd>U</kbd> undoes the
+last move.  Turns are counterclockwise as seen from outside, and
+the prime marks the inverse turn.  With two squares the top and
+bottom are digons: the impossible cylinder.</p>
+</div>
+</main>
+<script>
+{
+const D =
+__DATA__
+;
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("prism");
+const movesEl = document.getElementById("moves");
+const statusEl = document.getElementById("status");
+const sizeEl = document.getElementById("size");
+let P, state, hist, els, hot = {};
+
+const fmt = (p) => p.map((v) => +v.toFixed(3)).join(" ");
+const flip = ([x, y]) => [x, -y];
+
+function pathOf(shape) {
+  if (!shape.s) {
+    return "M " + shape.map((p) => fmt(flip(p))).join(" L ") + " Z";
+  }
+  let d = "M " + fmt(flip(shape.s));
+  for (const g of shape.g) {
+    const pts = [];
+    for (let i = 0; i < g.length; i += 2) {
+      pts.push(fmt(flip(g.slice(i, i + 2))));
+    }
+    d += (g.length === 2 ? " L " : " C ") + pts.join(" ");
+  }
+  return d + " Z";
+}
+
+function add(tag, attrs, parent = svg) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent.append(e);
+  return e;
+}
+
+function centreOf(shape) {
+  const pts = shape.s ? [shape.s, ...shape.g.map((g) => g.slice(-2))]
+    : shape;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2,
+    (Math.min(...ys) + Math.max(...ys)) / 2];
+}
+
+function label(f, prime) {
+  const sub = f[0] === "S" ? f.slice(1) : "";
+  return [f[0], sub, prime ? "′" : ""];
+}
+
+function text(x, y, [base, sub, mark], cls, fill) {
+  const t = add("text", {x, y, class: cls, fill});
+  t.append(base);
+  if (sub) {
+    add("tspan", {"font-size": "70%", dy: "0.15"}, t)
+      .append(sub);
+    if (mark) add("tspan", {dy: "-0.15"}, t).append(mark);
+  } else if (mark) {
+    t.append(mark);
+  }
+  return t;
+}
+
+const ink = (f) => D.dark.includes(D.names[f]) ? "#fff" : "#000";
+
+function arrow(face, prime, start, end) {
+  const [x, y] = centreOf(P.stickers[start]);
+  const vertical = face[0] === "S";
+  const dir = vertical ? [0, -1] : [Math.sign(end[0] - x), 0];
+  const a = vertical ? [x, y - 0.25] : [x + 0.45 * dir[0], y];
+  const b = vertical ? [x, end[1] + 0.1]
+    : [end[0] - 0.6 * dir[0], y];
+  const tip = [b[0] + 0.144 * dir[0], b[1] + 0.144 * dir[1]];
+  const base = [tip[0] - 0.36 * dir[0], tip[1] - 0.36 * dir[1]];
+  const w = [-dir[1] * 0.18, dir[0] * 0.18];
+  const shaft = `M ${fmt(flip(a))} L ${fmt(flip(b))}`;
+  const name = face + (prime ? "'" : "");
+  hot[name] = [
+    add("path", {d: shaft, class: "arrow casing"}),
+    add("path", {d: shaft, class: "arrow ink"}),
+    add("path", {class: "head", d: `M ${fmt(flip(tip))} L `
+      + fmt(flip([base[0] + w[0], base[1] + w[1]])) + " L "
+      + fmt(flip([base[0] - w[0], base[1] - w[1]])) + " Z"}),
+  ];
+  const at = vertical ? [x, y + 0.13] : [x - 0.5 * dir[0], y];
+  const t = text(at[0], -at[1], label(face, prime), "", "#000");
+  t.dataset.sticker = start;
+  const e = els[start];
+  e.classList.add("key");
+  e.setAttribute("tabindex", "0");
+  e.setAttribute("role", "button");
+  e.setAttribute("aria-label", `Turn ${face}`
+    + (prime ? " clockwise" : " counterclockwise"));
+  e.addEventListener("click", (ev) => {
+    if (ev.detail) e.blur();
+    turn(face, prime);
+  });
+  e.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" && ev.key !== " ") return;
+    ev.preventDefault();
+    turn(face, prime);
+  });
+}
+
+function build(n) {
+  P = D.puzzles[n];
+  state = P.home.map((_, s) => s);
+  hist = [];
+  hot = {};
+  svg.replaceChildren();
+  const w = P.width;
+  svg.setAttribute("viewBox", `0 -2 ${w} 7`);
+  add("rect", {x: 0, y: -2, width: w, height: 7, rx: 0.4,
+    fill: "#000"});
+  els = P.stickers.map((sh) => add("path", {d: pathOf(sh),
+    class: "sticker"}));
+  P.centres.forEach((sh, k) => {
+    const f = P.faces[k], c = D.colours[f];
+    add("path", {d: pathOf(sh), class: "centre", fill: c});
+    const [x, y] = centreOf(sh);
+    text(x, -y, label(f, false), "face", ink(f));
+  });
+  for (const sh of P.outlines) {
+    add("path", {d: pathOf(sh), class: "line"});
+  }
+  for (const [face, prime, start, end] of P.arrows) {
+    arrow(face, prime, start, end);
+  }
+  render();
+}
+
+function colourAt(t) {
+  return D.colours[P.faces[P.home[state[t]]]];
+}
+
+function render() {
+  els.forEach((e, t) => {
+    const c = colourAt(t);
+    e.setAttribute("fill", c);
+    e.setAttribute("stroke", c);
+  });
+  for (const t of svg.querySelectorAll("text[data-sticker]")) {
+    t.setAttribute("fill", inkOf(+t.dataset.sticker));
+  }
+  movesEl.textContent = hist.map(([f, p]) => f + (p ? "'" : ""))
+    .join(" ");
+  const solved = state.every((s, t) => P.home[s] === P.home[t]);
+  statusEl.textContent = hist.length && solved ? "Solved!"
+    : `${hist.length} move${hist.length === 1 ? "" : "s"}`;
+  document.getElementById("undo").disabled = !hist.length;
+}
+
+function inkOf(t) {
+  return ink(P.faces[P.home[state[t]]]);
+}
+
+function power(face, prime) {
+  const m = P.moves[face];
+  if (!prime) return m;
+  const order = face[0] === "S" ? 4 : P.n;
+  let x = m;
+  for (let k = 2; k < order; k++) x = x.map((i) => m[i]);
+  return x;
+}
+
+function apply(face, prime) {
+  const m = power(face, prime);
+  const next = [];
+  state.forEach((s, t) => { next[m[t]] = s; });
+  state = next;
+}
+
+function flash(face, prime) {
+  const name = face + (prime ? "'" : "");
+  for (const e of hot[name] || []) {
+    e.classList.add("hot");
+    setTimeout(() => e.classList.remove("hot"), 250);
+  }
+}
+
+function turn(face, prime) {
+  apply(face, prime);
+  hist.push([face, prime]);
+  flash(face, prime);
+  render();
+}
+
+function undo() {
+  const last = hist.pop();
+  if (!last) return;
+  apply(last[0], !last[1]);
+  flash(last[0], !last[1]);
+  render();
+}
+
+function scramble() {
+  const faces = P.faces;
+  let prev = null;
+  for (let k = 0; k < 10 * P.n + 10; k++) {
+    let f;
+    do f = faces[Math.floor(Math.random() * faces.length)];
+    while (f === prev);
+    prev = f;
+    apply(f, Math.random() < 0.5);
+  }
+  hist = [];
+  render();
+}
+
+for (const n of Object.keys(D.puzzles)) {
+  const o = document.createElement("option");
+  o.value = n;
+  o.textContent = n === "2" ? "2 squares: cylinder"
+    : n === "4" ? "4 squares: cube" : `${n} squares`;
+  sizeEl.append(o);
+}
+const saved = localStorage.getItem("prism-size");
+sizeEl.value = D.puzzles[saved] ? saved : "3";
+sizeEl.addEventListener("change", () => {
+  localStorage.setItem("prism-size", sizeEl.value);
+  build(+sizeEl.value);
+});
+document.getElementById("undo").addEventListener("click", undo);
+document.getElementById("scramble")
+  .addEventListener("click", scramble);
+document.getElementById("reset").addEventListener("click",
+  () => build(P.n));
+document.addEventListener("keydown", (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target.closest("select")) return;
+  const k = ev.code;
+  if (k === "KeyU") return undo();
+  let f = null;
+  if (k === "KeyT") f = "T";
+  if (k === "KeyB") f = "B";
+  if (/^Digit[0-7]$/.test(k) && +k[5] < P.n) f = "S" + k[5];
+  if (!f) return;
+  ev.preventDefault();
+  turn(f, ev.shiftKey);
+});
+build(+sizeEl.value);
+}
+</script>
+</body>
+</html>

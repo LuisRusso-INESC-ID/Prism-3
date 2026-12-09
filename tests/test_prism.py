@@ -9,6 +9,7 @@ from counting import counting
 from pieces import Pieces
 from prism import Prism, bound
 from twophase import parity
+from web import puzzle
 
 
 def group(n, faces):
@@ -88,3 +89,12 @@ class Distances(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Web(unittest.TestCase):
+    def test_arrows(self):
+        for n in range(2, 9):
+            p = puzzle(n)
+            starts = [a[2] for a in p["arrows"]]
+            self.assertEqual(len(starts), 2 * len(p["faces"]))
+            self.assertEqual(len(set(starts)), len(starts))

@@ -1,0 +1,43 @@
+name: Android app
+
+on:
+  push:
+    tags: ["app-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Build the signed APK
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export KEYSTORE="$RUNNER_TEMP/release.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+          export VERSION_NAME="${GITHUB_REF_NAME#app-v}"
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk \
+            "$RUNNER_TEMP/rubiks-prisms-$VERSION_NAME.apk"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${GITHUB_REF_NAME#app-v}"
+          gh release create "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/rubiks-prisms-$V.apk" \
+            --title "Rubik's Prisms app $V" \
+            --notes "Open the APK on the phone to install it."
