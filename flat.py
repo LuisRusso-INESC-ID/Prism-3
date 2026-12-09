@@ -33,9 +33,19 @@ RGB = {
     "violet": (120, 40, 160),
     "cyan": (0, 170, 200),
     "brown": (120, 70, 20),
+    "black": (40, 40, 40),
 }
-SIDE = ["green", "red", "blue", "orange", "violet", "cyan", "brown"]
-DARK = {"green", "red", "blue", "violet", "brown"}
+SIDE = [
+    "green",
+    "red",
+    "blue",
+    "orange",
+    "violet",
+    "cyan",
+    "brown",
+    "black",
+]
+DARK = {"green", "red", "blue", "violet", "brown", "black"}
 
 
 def colour(f):

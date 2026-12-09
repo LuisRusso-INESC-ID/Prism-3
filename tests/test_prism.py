@@ -96,5 +96,7 @@ class Web(unittest.TestCase):
         for n in range(2, 9):
             p = puzzle(n)
             starts = [a[2] for a in p["arrows"]]
-            self.assertEqual(len(starts), 2 * len(p["faces"]))
+            self.assertEqual(
+                len(starts), 2 * len(p["faces"]) - 2 * (n == 2)
+            )
             self.assertEqual(len(set(starts)), len(starts))

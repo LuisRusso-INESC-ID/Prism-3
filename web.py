@@ -34,7 +34,8 @@ def centre(s):
 
 
 def arrows(p):
-    """(face, prime, start sticker, end point) of every arrow."""
+    """(face, prime, start sticker, end point) of every arrow.  On
+    the cylinder T and B are half turns, with one arrow each."""
     n, index = p.n, p.index
     out = []
     for j in range(n):
@@ -43,13 +44,14 @@ def arrows(p):
             top = index[("c", f, ("t", i))]
             bottom = flat.corner_shape(f, ("b", i), n)
             out.append([f, prime, top, centre(bottom)])
-    after = ("c", "T", ("t", 2)) if n > 2 else ("e", "T", ("u", 1))
     t1 = centre(flat.corner_shape("T", ("t", 1), n))
-    out.append(["T", False, index[("c", "T", ("t", 0))], t1])
-    out.append(["T", True, index[after], t1])
-    after = ("c", "B", ("b", 2)) if n > 2 else ("e", "B", ("d", 1))
     b1 = centre(flat.corner_shape("B", ("b", 1), n))
-    out.append(["B", False, index[after], b1])
+    out.append(["T", False, index[("c", "T", ("t", 0))], t1])
+    if n == 2:
+        out.append(["B", False, index[("c", "B", ("b", 0))], b1])
+        return out
+    out.append(["T", True, index[("c", "T", ("t", 2))], t1])
+    out.append(["B", False, index[("c", "B", ("b", 2))], b1])
     out.append(["B", True, index[("c", "B", ("b", 0))], b1])
     return out
 
