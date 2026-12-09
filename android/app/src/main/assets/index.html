@@ -30,7 +30,7 @@ h1{font-size:clamp(30px,5vw,44px);line-height:1.05;
 .lead{color:var(--soft);margin:0 0 20px;max-width:64ch}
 .prism{width:100%;height:auto;display:block;
   touch-action:manipulation;user-select:none}
-.prism .sticker{stroke-width:.03;transition:fill .2s,stroke .2s}
+.prism .sticker{stroke-width:.03}
 .prism .centre{stroke:#000;stroke-width:.035}
 .prism .line{fill:none;stroke:#000;stroke-width:.035;
   pointer-events:none}
@@ -1183,7 +1183,10 @@ const svg = document.getElementById("prism");
 const movesEl = document.getElementById("moves");
 const statusEl = document.getElementById("status");
 const sizeEl = document.getElementById("size");
-let P, state, hist, els, hot = {};
+let P, state, hist, els, sheet, hot = {};
+const SLIDE = 340;
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let anim = null;
 
 const fmt = (p) => p.map((v) => +v.toFixed(3)).join(" ");
 const flip = ([x, y]) => [x, -y];
@@ -1278,6 +1281,7 @@ function arrow(face, prime, start, end) {
 }
 
 function build(n) {
+  finish();
   P = D.puzzles[n];
   state = P.home.map((_, s) => s);
   hist = [];
@@ -1289,6 +1293,7 @@ function build(n) {
     fill: "#000"});
   els = P.stickers.map((sh) => add("path", {d: pathOf(sh),
     class: "sticker"}));
+  sheet = add("g", {});
   P.centres.forEach((sh, k) => {
     const f = P.faces[k], c = D.colours[f];
     add("path", {d: pathOf(sh), class: "centre", fill: c});
@@ -1353,22 +1358,151 @@ function flash(face, prime) {
   }
 }
 
-function turn(face, prime) {
-  apply(face, prime);
-  hist.push([face, prime]);
-  flash(face, prime);
+const mul = (a, b) => [a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5]];
+const shift = (dx, dy) => [1, 0, 0, 1, dx, dy];
+const ease = (t) => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
+const matrix = (m) => `matrix(${m.join(" ")})`;
+
+function rotation(deg, [cx, cy]) {
+  const r = deg * Math.PI / 180;
+  const c = Math.cos(r), s = Math.sin(r);
+  return mul(shift(cx, cy), mul([c, s, -s, c, 0, 0],
+    shift(-cx, -cy)));
+}
+
+/* The grid cell of sticker t, in picture coordinates. */
+function cell(t) {
+  const sh = P.stickers[t];
+  const pts = sh.s ? [sh.s, ...sh.g.map((g) => g.slice(-2))] : sh;
+  const xs = pts.map((p) => Math.round(p[0]));
+  const ys = pts.map((p) => Math.round(-p[1]));
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return {x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y};
+}
+
+function near(x, to) {
+  const w = P.width;
+  return [-w, 0, w].reduce((o, v) =>
+    Math.abs(x + v - to) < Math.abs(x + o - to) ? v : o, 0);
+}
+
+/* T and B slide their strips one face along the belt; a square
+   turns a quarter turn about its centre, counterclockwise on the
+   screen for S_i. */
+function motion(face, prime) {
+  if (face[0] !== "S") {
+    let dx = (face === "T" ? 3 : -3) * (prime ? -1 : 1);
+    if (P.n === 2) dx = 3;
+    return {at: (e) => shift(dx * e, 0), swap: 0};
+  }
+  const c = [3 * +face.slice(1) + 2.5, 1.5];
+  const deg = prime ? 90 : -90;
+  return {at: (e) => rotation(deg * e, c), c, swap: 0.5};
+}
+
+function mask(holes) {
+  const id = `m${mask.n = (mask.n || 0) + 1}`;
+  const m = add("mask", {id, maskUnits: "userSpaceOnUse",
+    x: -30, y: -30, width: 120, height: 70}, sheet);
+  for (const t of holes) {
+    add("path", {d: pathOf(P.stickers[t]), fill: "#fff",
+      stroke: "#fff", "stroke-width": 0.03}, m);
+  }
+  return `url(#${id})`;
+}
+
+function layer(parent, cells, at, on) {
+  const g = add("g", {}, parent);
+  const copies = [];
+  for (const off of [-P.width, 0, P.width]) {
+    const h = add("g", {}, g);
+    for (const seam of [true, false]) {
+      for (const {r, c} of cells) {
+        add("rect", {x: r.x, y: r.y, width: r.w, height: r.h,
+          fill: c, stroke: seam ? c : "none",
+          "stroke-width": 0.05}, h);
+      }
+    }
+    copies.push([h, off]);
+  }
+  return (e) => {
+    g.style.display = on(e) ? "" : "none";
+    const t = at(e);
+    for (const [h, off] of copies) {
+      h.setAttribute("transform", matrix(mul(shift(off, 0), t)));
+    }
+  };
+}
+
+function finish() {
+  if (!anim) return;
+  cancelAnimationFrame(anim);
+  anim = null;
+  sheet.replaceChildren();
   render();
+}
+
+function slide(face, prime, before) {
+  const m = power(face, prime);
+  const pairs = m.map((d, s) => [s, d]).filter(([s, d]) => s !== d);
+  render();
+  for (const [s] of pairs) {
+    els[s].setAttribute("fill", "none");
+    els[s].setAttribute("stroke", "none");
+  }
+  const mo = motion(face, prime);
+  const place = (r) => mo.c
+    ? {...r, x: r.x + near(r.x + r.w / 2, mo.c[0])} : r;
+  const g = add("g", {mask: mask(pairs.map(([, d]) => d))}, sheet);
+  const steps = [layer(g, pairs.map(([s, d]) =>
+    ({r: place(cell(d)), c: before[s]})), (e) => mo.at(e - 1),
+    (e) => e >= mo.swap)];
+  if (mo.swap) {
+    steps.push(layer(g, pairs.map(([s]) =>
+      ({r: place(cell(s)), c: before[s]})), (e) => mo.at(e),
+      (e) => e < mo.swap));
+  }
+  const t0 = performance.now();
+  const frame = (now) => {
+    const t = Math.min(1, (now - t0) / SLIDE);
+    for (const step of steps) step(ease(t));
+    if (t < 1) {
+      anim = requestAnimationFrame(frame);
+      return;
+    }
+    finish();
+  };
+  anim = requestAnimationFrame(frame);
+}
+
+function move(face, prime) {
+  finish();
+  const before = els.map((_, t) => colourAt(t));
+  apply(face, prime);
+  flash(face, prime);
+  if (still.matches) {
+    render();
+    return;
+  }
+  slide(face, prime, before);
+}
+
+function turn(face, prime) {
+  hist.push([face, prime]);
+  move(face, prime);
 }
 
 function undo() {
   const last = hist.pop();
   if (!last) return;
-  apply(last[0], !last[1]);
-  flash(last[0], !last[1]);
-  render();
+  move(last[0], !last[1]);
 }
 
 function scramble() {
+  finish();
   const faces = P.faces;
   let prev = null;
   for (let k = 0; k < 10 * P.n + 10; k++) {
@@ -1402,7 +1536,7 @@ document.getElementById("reset").addEventListener("click",
   () => build(P.n));
 document.addEventListener("keydown", (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-  if (ev.target.closest("select")) return;
+  if (ev.target.closest?.("select")) return;
   const k = ev.code;
   if (k === "KeyU") return undo();
   let f = null;
