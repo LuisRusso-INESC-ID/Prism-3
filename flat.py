@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from blocks import BLOCKS
-from pieces import inverse, word
+from pieces import Pieces, inverse, word
 from prism import Prism
 
 RADIUS = 0.4
@@ -34,6 +34,9 @@ RGB = {
     "cyan": (0, 170, 200),
     "brown": (120, 70, 20),
     "black": (40, 40, 40),
+    "o0": (255, 255, 255),
+    "o1": (185, 185, 185),
+    "o2": (100, 100, 100),
 }
 SIDE = [
     "green",
@@ -45,7 +48,7 @@ SIDE = [
     "brown",
     "black",
 ]
-DARK = {"green", "red", "blue", "violet", "brown", "black"}
+DARK = {"green", "red", "blue", "violet", "brown", "black", "o2"}
 
 
 def colour(f):
@@ -239,18 +242,32 @@ def name_of(s):
     return None
 
 
-def tikz(n, m=None, scale=0.3, labels=False, names=False):
-    """The diagram of the position reached by the permutation m."""
+def numbers(n):
+    """The number of each sticker within its piece."""
+    q = Pieces(n)
+    return {s: o for s, (_, _, o) in q.where.items()}
+
+
+def tikz(
+    n, m=None, scale=0.3, labels=False, names=False, orient=False
+):
+    """The diagram of the position reached by the permutation m;
+    with orient, the stickers show their numbers instead."""
     p = Prism(n)
     m = m or list(range(len(p.stickers)))
     src = inverse(m)
+    num = numbers(n) if orient else {}
     lines = [f"\\begin{{tikzpicture}}[scale={scale}]", frame(n)]
     later = []
     for t, s in enumerate(p.stickers):
         c = colour(p.stickers[src[t]][1])
+        if orient:
+            c = f"o{num[t]}"
         shape = sticker_shape(s, n)
         lines.append(fill(shape, tikz_colour(c)))
         text = name_of(s) if names else None
+        if orient:
+            text = str(num[t])
         if text:
             later.append(node(shape, text, c))
     for f in p.faces:
@@ -272,7 +289,9 @@ def main(out):
     out.mkdir(exist_ok=True)
     for n in (3, 4, 5):
         (out / f"flat{n}.tex").write_text(tikz(n, labels=True))
-    (out / "names5.tex").write_text(tikz(5, scale=0.5, names=True))
+    (out / "names5.tex").write_text(tikz(5, scale=0.4, names=True))
+    orient = tikz(5, scale=0.4, orient=True)
+    (out / "orient5.tex").write_text(orient)
     p = Prism(5)
     for name in ("flip", "corner3", "edge3", "twist"):
         m = word(p, BLOCKS[name])
