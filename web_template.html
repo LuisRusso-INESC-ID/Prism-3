@@ -70,10 +70,6 @@ button:disabled{opacity:.45;cursor:default}
 .orient h2{font-size:18px;margin:0 0 4px}
 .orient p{color:var(--soft);font-size:14px;margin:0 0 8px;
   max-width:64ch}
-.board .num{font-weight:500;opacity:.5}
-.board .num.ref{font-weight:800;opacity:1}
-.board .ring{fill:none;stroke:var(--accent);stroke-width:.12;
-  pointer-events:none}
 .board{max-width:75%}
 .orient .sums{font-size:16px;color:var(--ink);
   font-variant-numeric:tabular-nums;
@@ -111,11 +107,11 @@ href="https://github.com/LuisRusso-INESC-ID/Prism-3/releases"
 <div class="side">
 <section class="orient" aria-labelledby="orient-title">
 <h2 id="orient-title">Twists and flips</h2>
-<p>Each sticker shows its number in its piece.  A ring marks the
-place of the reference sticker of each piece, and the number there
-is the twist of a corner or the flip of an edge.</p>
+<p>Only the reference stickers are shown, in their colours, each
+with the number of the place where it is now: the twist of a
+corner or the flip of an edge.  The other places are black.</p>
 <svg class="prism board" id="board" role="img"
-  aria-label="Sticker numbers with the reference stickers ringed">
+  aria-label="Reference stickers with the numbers of their places">
 </svg>
 <p class="sums" id="sums" aria-live="polite"></p>
 </section>
@@ -148,8 +144,7 @@ const statusEl = document.getElementById("status");
 const sizeEl = document.getElementById("size");
 const board = document.getElementById("board");
 const sumsEl = document.getElementById("sums");
-const GREY = ["#ffffff", "#b9b9b9", "#646464"];
-let nums, rings;
+let cells;
 let P, state, hist, els, sheet, hot = {};
 const SLIDE = 340;
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -277,22 +272,21 @@ function build(n) {
   render();
 }
 
-/* The numbers of the stickers, drawn once per puzzle. */
+/* The places of the stickers, drawn once per puzzle. */
 function buildBoard() {
   board.replaceChildren();
   const w = P.width;
   board.setAttribute("viewBox", `0 -2 ${w} 7`);
   add("rect", {x: 0, y: -2, width: w, height: 7, rx: 0.4,
     fill: "#000"}, board);
-  nums = P.stickers.map((sh, t) => {
-    const g = GREY[P.num[t]];
-    add("path", {d: pathOf(sh), class: "sticker", fill: g,
-      stroke: g}, board);
+  cells = P.stickers.map((sh, t) => {
+    const path = add("path", {d: pathOf(sh), class: "sticker"},
+      board);
+    const tip = add("title", {}, path);
     const [x, y] = centreOf(sh);
-    const t2 = add("text", {x, y: -y, class: "num",
-      fill: P.num[t] === 2 ? "#fff" : "#000"}, board);
-    t2.append(String(P.num[t]));
-    return t2;
+    const num = add("text", {x, y: -y}, board);
+    num.append(String(P.num[t]));
+    return {path, tip, num};
   });
   P.centres.forEach((sh, k) => {
     const f = P.faces[k];
@@ -304,24 +298,29 @@ function buildBoard() {
   for (const sh of P.outlines) {
     add("path", {d: pathOf(sh), class: "line"}, board);
   }
-  rings = add("g", {}, board);
 }
 
-/* Ring the places of the reference stickers and add up the
-   numbers there: the twists of the corners and the flips of the
+/* Show the reference stickers in their colours, the others in
+   black, and add up the numbers of the places of the reference
+   stickers: the twists of the corners and the flips of the
    edges. */
 function renderBoard() {
   const at = [];
   state.forEach((s, t) => { at[s] = t; });
-  rings.replaceChildren();
-  for (const e of nums) e.classList.remove("ref");
+  for (const {path, tip, num} of cells) {
+    path.setAttribute("fill", "#000");
+    path.setAttribute("stroke", "#000");
+    tip.textContent = "";
+    num.style.display = "none";
+  }
   const terms = {3: [], 2: []};
   for (const [name, ref, mod] of P.refs) {
-    const t = at[ref];
-    nums[t].classList.add("ref");
-    add("path", {d: pathOf(P.stickers[t]), class: "ring"}, rings)
-      .append(Object.assign(document.createElementNS(NS, "title"),
-        {textContent: `${name}: ${P.num[t]}`}));
+    const t = at[ref], c = colourAt(t), {path, tip, num} = cells[t];
+    path.setAttribute("fill", c);
+    path.setAttribute("stroke", c);
+    tip.textContent = `${name}: ${P.num[t]}`;
+    num.setAttribute("fill", inkOf(t));
+    num.style.display = "";
     terms[mod].push(P.num[t]);
   }
   const line = (what, xs, mod) => {
