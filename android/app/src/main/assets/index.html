@@ -109,7 +109,8 @@ href="https://github.com/LuisRusso-INESC-ID/Prism-3/releases"
 <h2 id="orient-title">Twists and flips</h2>
 <p>Only the reference stickers are shown, in their colours, each
 with the number of the place where it is now: the twist of a
-corner or the flip of an edge.  The other places are black.</p>
+corner or the flip of an edge.  The other places and the
+centres are dark.</p>
 <svg class="prism board" id="board" role="img"
   aria-label="Reference stickers with the numbers of their places">
 </svg>
@@ -1252,6 +1253,7 @@ const statusEl = document.getElementById("status");
 const sizeEl = document.getElementById("size");
 const board = document.getElementById("board");
 const sumsEl = document.getElementById("sums");
+const BLANK = "#2b2b2b";
 let cells;
 let P, state, hist, els, sheet, hot = {};
 const SLIDE = 340;
@@ -1396,13 +1398,10 @@ function buildBoard() {
     num.append(String(P.num[t]));
     return {path, tip, num};
   });
-  P.centres.forEach((sh, k) => {
-    const f = P.faces[k];
-    add("path", {d: pathOf(sh), class: "centre",
-      fill: D.colours[f]}, board);
-    const [x, y] = centreOf(sh);
-    text(x, -y, label(f, false), "face", ink(f), board);
-  });
+  for (const sh of P.centres) {
+    add("path", {d: pathOf(sh), class: "centre", fill: BLANK},
+      board);
+  }
   for (const sh of P.outlines) {
     add("path", {d: pathOf(sh), class: "line"}, board);
   }
@@ -1416,8 +1415,8 @@ function renderBoard() {
   const at = [];
   state.forEach((s, t) => { at[s] = t; });
   for (const {path, tip, num} of cells) {
-    path.setAttribute("fill", "#000");
-    path.setAttribute("stroke", "#000");
+    path.setAttribute("fill", BLANK);
+    path.setAttribute("stroke", BLANK);
     tip.textContent = "";
     num.style.display = "none";
   }
