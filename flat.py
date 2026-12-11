@@ -254,7 +254,7 @@ def references(n):
     return {sts[0] for sts in q.corners + q.edges}
 
 
-LEMMA = "B' T' S1 T S1' T S2' S0 T' B S0' B"
+LEMMA = "S4 S1' T B' S4' S0 S1 S3' S2 B' S3 S4'"
 
 
 def tikz(n, m=None, scale=0.3, labels=False, names=False, **kw):
@@ -305,10 +305,10 @@ def main(out):
     (out / "names5.tex").write_text(tikz(5, scale=0.4, names=True))
     orient = tikz(5, scale=0.4, orient=True)
     (out / "orient5.tex").write_text(orient)
-    m = word(Prism(3), LEMMA)
-    (out / "lemma3.tex").write_text(tikz(3, m, scale=0.45))
-    board = tikz(3, m, scale=0.45, twists=True)
-    (out / "lemma3-twists.tex").write_text(board)
+    m = word(Prism(5), LEMMA)
+    (out / "lemma5.tex").write_text(tikz(5, m, scale=0.4))
+    board = tikz(5, m, scale=0.4, twists=True)
+    (out / "lemma5-twists.tex").write_text(board)
     p = Prism(5)
     for name in ("flip", "corner3", "edge3", "twist"):
         m = word(p, BLOCKS[name])
