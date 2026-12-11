@@ -37,6 +37,7 @@ RGB = {
     "o0": (255, 255, 255),
     "o1": (185, 185, 185),
     "o2": (100, 100, 100),
+    "blank": (43, 43, 43),
 }
 SIDE = [
     "green",
@@ -248,34 +249,46 @@ def numbers(n):
     return {s: o for s, (_, _, o) in q.where.items()}
 
 
-def tikz(
-    n, m=None, scale=0.3, labels=False, names=False, orient=False
-):
-    """The diagram of the position reached by the permutation m;
-    with orient, the stickers show their numbers instead."""
+def references(n):
+    q = Pieces(n)
+    return {sts[0] for sts in q.corners + q.edges}
+
+
+LEMMA = "B' T' S1 T S1' T S2' S0 T' B S0' B"
+
+
+def tikz(n, m=None, scale=0.3, labels=False, names=False, **kw):
+    """The diagram of the position reached by the permutation m.
+    With orient, the stickers show their numbers instead; with
+    twists, only the reference stickers keep their colours, over
+    the numbers of their places, which are the twists and flips."""
+    orient, twists = kw.get("orient"), kw.get("twists")
     p = Prism(n)
     m = m or list(range(len(p.stickers)))
     src = inverse(m)
-    num = numbers(n) if orient else {}
+    num = numbers(n) if orient or twists else {}
+    refs = references(n) if twists else set()
     lines = [f"\\begin{{tikzpicture}}[scale={scale}]", frame(n)]
     later = []
     for t, s in enumerate(p.stickers):
         c = colour(p.stickers[src[t]][1])
         if orient:
             c = f"o{num[t]}"
+        if twists and src[t] not in refs:
+            c = "blank"
         shape = sticker_shape(s, n)
         lines.append(fill(shape, tikz_colour(c)))
         text = name_of(s) if names else None
-        if orient:
+        if orient or twists:
             text = str(num[t])
         if text:
-            later.append(node(shape, text, c))
+            later.append(node(shape, text, "white" if twists else c))
     for f in p.faces:
-        c = colour(f)
+        c = "blank" if twists else colour(f)
         shape = centre_shape(f, n)
         style = "draw=black,line width=.3pt"
         lines.append(fill(shape, tikz_colour(c), style))
-        if labels:
+        if labels and not twists:
             later.append(node(shape, face_name(f), c))
     lines += [
         f"\\draw[line width=.3pt] {path(o)};" for o in outlines(n)
@@ -292,6 +305,10 @@ def main(out):
     (out / "names5.tex").write_text(tikz(5, scale=0.4, names=True))
     orient = tikz(5, scale=0.4, orient=True)
     (out / "orient5.tex").write_text(orient)
+    m = word(Prism(3), LEMMA)
+    (out / "lemma3.tex").write_text(tikz(3, m, scale=0.45))
+    board = tikz(3, m, scale=0.45, twists=True)
+    (out / "lemma3-twists.tex").write_text(board)
     p = Prism(5)
     for name in ("flip", "corner3", "edge3", "twist"):
         m = word(p, BLOCKS[name])
