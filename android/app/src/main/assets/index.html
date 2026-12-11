@@ -107,10 +107,11 @@ href="https://github.com/LuisRusso-INESC-ID/Prism-3/releases"
 <div class="side">
 <section class="orient" aria-labelledby="orient-title">
 <h2 id="orient-title">Twists and flips</h2>
-<p>Only the reference stickers are shown, in their colours, each
-with the number of the place where it is now: the twist of a
-corner or the flip of an edge.  The other places and the
-centres are dark.</p>
+<p>Every place shows its number, which stays fixed while the
+pieces move.  Only the reference stickers are shown in their
+colours, and the number of the place of each is the twist of a
+corner or the flip of an edge.  The other places and the centres
+are dark.</p>
 <svg class="prism board" id="board" role="img"
   aria-label="Reference stickers with the numbers of their places">
 </svg>
@@ -1254,7 +1255,7 @@ const sizeEl = document.getElementById("size");
 const board = document.getElementById("board");
 const sumsEl = document.getElementById("sums");
 const BLANK = "#2b2b2b";
-let cells;
+let places, boardSheet, isRef;
 let P, state, hist, els, sheet, hot = {};
 const SLIDE = 340;
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1389,15 +1390,10 @@ function buildBoard() {
   board.setAttribute("viewBox", `0 -2 ${w} 7`);
   add("rect", {x: 0, y: -2, width: w, height: 7, rx: 0.4,
     fill: "#000"}, board);
-  cells = P.stickers.map((sh, t) => {
-    const path = add("path", {d: pathOf(sh), class: "sticker"},
-      board);
-    const tip = add("title", {}, path);
-    const [x, y] = centreOf(sh);
-    const num = add("text", {x, y: -y}, board);
-    num.append(String(P.num[t]));
-    return {path, tip, num};
-  });
+  isRef = new Set(P.refs.map((r) => r[1]));
+  const paths = P.stickers.map((sh) =>
+    add("path", {d: pathOf(sh), class: "sticker"}, board));
+  boardSheet = add("g", {}, board);
   for (const sh of P.centres) {
     add("path", {d: pathOf(sh), class: "centre", fill: BLANK},
       board);
@@ -1405,6 +1401,16 @@ function buildBoard() {
   for (const sh of P.outlines) {
     add("path", {d: pathOf(sh), class: "line"}, board);
   }
+  places = P.stickers.map((sh, t) => {
+    const [x, y] = centreOf(sh);
+    const num = add("text", {x, y: -y, fill: "#000"}, board);
+    num.append(String(P.num[t]));
+    return {path: paths[t], tip: add("title", {}, paths[t]), num};
+  });
+}
+
+function boardColour(t) {
+  return isRef.has(state[t]) ? colourAt(t) : BLANK;
 }
 
 /* Show the reference stickers in their colours, the others in
@@ -1414,20 +1420,16 @@ function buildBoard() {
 function renderBoard() {
   const at = [];
   state.forEach((s, t) => { at[s] = t; });
-  for (const {path, tip, num} of cells) {
-    path.setAttribute("fill", BLANK);
-    path.setAttribute("stroke", BLANK);
-    tip.textContent = "";
-    num.style.display = "none";
-  }
-  const terms = {3: [], 2: []};
-  for (const [name, ref, mod] of P.refs) {
-    const t = at[ref], c = colourAt(t), {path, tip, num} = cells[t];
+  places.forEach(({path, tip}, t) => {
+    const c = boardColour(t);
     path.setAttribute("fill", c);
     path.setAttribute("stroke", c);
-    tip.textContent = `${name}: ${P.num[t]}`;
-    num.setAttribute("fill", inkOf(t));
-    num.style.display = "";
+    tip.textContent = "";
+  });
+  const terms = {3: [], 2: []};
+  for (const [name, ref, mod] of P.refs) {
+    const t = at[ref];
+    places[t].tip.textContent = `${name}: ${P.num[t]}`;
     terms[mod].push(P.num[t]);
   }
   const line = (what, xs, mod) => {
@@ -1534,10 +1536,10 @@ function motion(face, prime) {
   return {at: (e) => rotation(deg * e, c), c, swap: 0.5};
 }
 
-function mask(holes) {
+function mask(holes, parent) {
   const id = `m${mask.n = (mask.n || 0) + 1}`;
   const m = add("mask", {id, maskUnits: "userSpaceOnUse",
-    x: -30, y: -30, width: 120, height: 70}, sheet);
+    x: -30, y: -30, width: 120, height: 70}, parent);
   for (const t of holes) {
     add("path", {d: pathOf(P.stickers[t]), fill: "#fff",
       stroke: "#fff", "stroke-width": 0.03}, m);
@@ -1545,13 +1547,13 @@ function mask(holes) {
   return `url(#${id})`;
 }
 
-function layer(parent, cells, at, on) {
+function layer(parent, items, at, on) {
   const g = add("g", {}, parent);
   const copies = [];
   for (const off of [-P.width, 0, P.width]) {
     const h = add("g", {}, g);
     for (const seam of [true, false]) {
-      for (const {r, c} of cells) {
+      for (const {r, c} of items) {
         add("rect", {x: r.x, y: r.y, width: r.w, height: r.h,
           fill: c, stroke: seam ? c : "none",
           "stroke-width": 0.05}, h);
@@ -1573,21 +1575,21 @@ function finish() {
   cancelAnimationFrame(anim);
   anim = null;
   sheet.replaceChildren();
+  boardSheet.replaceChildren();
   render();
 }
 
-function slide(face, prime, before) {
-  const m = power(face, prime);
-  const pairs = m.map((d, s) => [s, d]).filter(([s, d]) => s !== d);
-  render();
+/* The steps that move the colours before[s] of the stickers in
+   pairs from s to d, drawn under paths in the group into. */
+function sliding(paths, into, before, pairs, mo) {
   for (const [s] of pairs) {
-    els[s].setAttribute("fill", "none");
-    els[s].setAttribute("stroke", "none");
+    paths[s].setAttribute("fill", "none");
+    paths[s].setAttribute("stroke", "none");
   }
-  const mo = motion(face, prime);
   const place = (r) => mo.c
     ? {...r, x: r.x + near(r.x + r.w / 2, mo.c[0])} : r;
-  const g = add("g", {mask: mask(pairs.map(([, d]) => d))}, sheet);
+  const g = add("g", {mask: mask(pairs.map(([, d]) => d), into)},
+    into);
   const steps = [layer(g, pairs.map(([s, d]) =>
     ({r: place(cell(d)), c: before[s]})), (e) => mo.at(e - 1),
     (e) => e >= mo.swap)];
@@ -1596,6 +1598,19 @@ function slide(face, prime, before) {
       ({r: place(cell(s)), c: before[s]})), (e) => mo.at(e),
       (e) => e < mo.swap));
   }
+  return steps;
+}
+
+/* Both pictures move together, in one animation loop, under the
+   fixed numbers of the places. */
+function slide(face, prime, before, beforeBoard) {
+  const m = power(face, prime);
+  const pairs = m.map((d, s) => [s, d]).filter(([s, d]) => s !== d);
+  render();
+  const mo = motion(face, prime);
+  const steps = [...sliding(els, sheet, before, pairs, mo),
+    ...sliding(places.map((x) => x.path), boardSheet, beforeBoard,
+      pairs, mo)];
   const t0 = performance.now();
   const frame = (now) => {
     const t = Math.min(1, (now - t0) / SLIDE);
@@ -1612,13 +1627,14 @@ function slide(face, prime, before) {
 function move(face, prime) {
   finish();
   const before = els.map((_, t) => colourAt(t));
+  const beforeBoard = els.map((_, t) => boardColour(t));
   apply(face, prime);
   flash(face, prime);
   if (still.matches) {
     render();
     return;
   }
-  slide(face, prime, before);
+  slide(face, prime, before, beforeBoard);
 }
 
 function turn(face, prime) {
