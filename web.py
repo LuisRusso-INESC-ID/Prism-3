@@ -1,5 +1,7 @@
 """Write web/index.html: the flat diagram of the prism puzzles,
 playable for 2 <= n <= 8, and the same page for the Android app.
+Below the picture, the numbers of the stickers show the twists and
+flips of the pieces.
 
 The page draws the shapes of flat.py and turns faces with the
 sticker permutations of prism.py.  Each face has two arrows; the
@@ -12,6 +14,7 @@ import json
 from pathlib import Path
 
 import flat
+from pieces import Pieces
 from prism import Prism
 
 HERE = Path(__file__).resolve().parent
@@ -56,9 +59,23 @@ def arrows(p):
     return out
 
 
+def refs(n):
+    """(name, reference sticker, modulus) of every piece."""
+    q = Pieces(n)
+    cs = [
+        [q.corner_name(k), sts[0], 3]
+        for k, sts in enumerate(q.corners)
+    ]
+    es = [
+        [q.edge_name(k), sts[0], 2] for k, sts in enumerate(q.edges)
+    ]
+    return cs + es
+
+
 def puzzle(n):
     p = Prism(n)
     faces = list(p.faces)
+    num = flat.numbers(n)
     return {
         "n": n,
         "faces": faces,
@@ -71,6 +88,8 @@ def puzzle(n):
         "width": 3 * n,
         "moves": {f: p.moves[f] for f in faces},
         "arrows": arrows(p),
+        "num": [num[t] for t in range(len(p.stickers))],
+        "refs": refs(n),
     }
 
 

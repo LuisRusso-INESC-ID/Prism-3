@@ -66,6 +66,22 @@ button:disabled{opacity:.45;cursor:default}
 .moves:empty::before{content:"No moves yet.";color:var(--soft);
   font-family:system-ui,sans-serif}
 .help{color:var(--soft);font-size:14px;margin-top:14px}
+.orient{margin:16px 0 4px}
+.orient h2{font-size:18px;margin:0 0 4px}
+.orient p{color:var(--soft);font-size:14px;margin:0 0 8px;
+  max-width:64ch}
+.board .num{font-weight:500;opacity:.5}
+.board .num.ref{font-weight:800;opacity:1}
+.board .ring{fill:none;stroke:var(--accent);stroke-width:.12;
+  pointer-events:none}
+.board{max-width:75%}
+.orient .sums{font-size:16px;color:var(--ink);
+  font-variant-numeric:tabular-nums;
+  margin:8px 0 0;overflow-wrap:anywhere}
+.app .board{max-width:100%}
+.app .side{display:flex;flex-direction:column}
+.app .orient{order:1;margin-top:8px}
+.app .orient p:not(.sums){display:none}
 kbd{font:13px ui-monospace,Menlo,monospace;padding:1px 5px;
   border:1px solid var(--line);border-radius:4px}
 @media(max-width:600px){.status{margin-left:0;width:100%}}
@@ -93,6 +109,16 @@ href="https://github.com/LuisRusso-INESC-ID/Prism-3/releases"
   aria-label="Prism picture; stickers with arrows turn faces">
 </svg>
 <div class="side">
+<section class="orient" aria-labelledby="orient-title">
+<h2 id="orient-title">Twists and flips</h2>
+<p>Each sticker shows its number in its piece.  A ring marks the
+place of the reference sticker of each piece, and the number there
+is the twist of a corner or the flip of an edge.</p>
+<svg class="prism board" id="board" role="img"
+  aria-label="Sticker numbers with the reference stickers ringed">
+</svg>
+<p class="sums" id="sums" aria-live="polite"></p>
+</section>
 <div class="bar">
   <select id="size" aria-label="Number of squares"></select>
   <button id="undo" type="button">Undo</button>
@@ -120,6 +146,10 @@ const svg = document.getElementById("prism");
 const movesEl = document.getElementById("moves");
 const statusEl = document.getElementById("status");
 const sizeEl = document.getElementById("size");
+const board = document.getElementById("board");
+const sumsEl = document.getElementById("sums");
+const GREY = ["#ffffff", "#b9b9b9", "#646464"];
+let nums, rings;
 let P, state, hist, els, sheet, hot = {};
 const SLIDE = 340;
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -163,8 +193,8 @@ function label(f, prime) {
   return [f[0], sub, prime ? "′" : ""];
 }
 
-function text(x, y, [base, sub, mark], cls, fill) {
-  const t = add("text", {x, y, class: cls, fill});
+function text(x, y, [base, sub, mark], cls, fill, parent = svg) {
+  const t = add("text", {x, y, class: cls, fill}, parent);
   t.append(base);
   if (sub) {
     add("tspan", {"font-size": "70%", dy: "0.15"}, t)
@@ -243,7 +273,64 @@ function build(n) {
   for (const [face, prime, start, end] of P.arrows) {
     arrow(face, prime, start, end);
   }
+  buildBoard();
   render();
+}
+
+/* The numbers of the stickers, drawn once per puzzle. */
+function buildBoard() {
+  board.replaceChildren();
+  const w = P.width;
+  board.setAttribute("viewBox", `0 -2 ${w} 7`);
+  add("rect", {x: 0, y: -2, width: w, height: 7, rx: 0.4,
+    fill: "#000"}, board);
+  nums = P.stickers.map((sh, t) => {
+    const g = GREY[P.num[t]];
+    add("path", {d: pathOf(sh), class: "sticker", fill: g,
+      stroke: g}, board);
+    const [x, y] = centreOf(sh);
+    const t2 = add("text", {x, y: -y, class: "num",
+      fill: P.num[t] === 2 ? "#fff" : "#000"}, board);
+    t2.append(String(P.num[t]));
+    return t2;
+  });
+  P.centres.forEach((sh, k) => {
+    const f = P.faces[k];
+    add("path", {d: pathOf(sh), class: "centre",
+      fill: D.colours[f]}, board);
+    const [x, y] = centreOf(sh);
+    text(x, -y, label(f, false), "face", ink(f), board);
+  });
+  for (const sh of P.outlines) {
+    add("path", {d: pathOf(sh), class: "line"}, board);
+  }
+  rings = add("g", {}, board);
+}
+
+/* Ring the places of the reference stickers and add up the
+   numbers there: the twists of the corners and the flips of the
+   edges. */
+function renderBoard() {
+  const at = [];
+  state.forEach((s, t) => { at[s] = t; });
+  rings.replaceChildren();
+  for (const e of nums) e.classList.remove("ref");
+  const terms = {3: [], 2: []};
+  for (const [name, ref, mod] of P.refs) {
+    const t = at[ref];
+    nums[t].classList.add("ref");
+    add("path", {d: pathOf(P.stickers[t]), class: "ring"}, rings)
+      .append(Object.assign(document.createElementNS(NS, "title"),
+        {textContent: `${name}: ${P.num[t]}`}));
+    terms[mod].push(P.num[t]);
+  }
+  const line = (what, xs, mod) => {
+    const sum = xs.reduce((a, b) => a + b, 0);
+    return `<b>${what}:</b> ${xs.join(" + ")} = ${sum}`
+      + ` ≡ ${sum % mod} (mod ${mod})`;
+  };
+  sumsEl.innerHTML = line("Corner twists", terms[3], 3) + "<br>"
+    + line("Edge flips", terms[2], 2);
 }
 
 function colourAt(t) {
@@ -251,6 +338,7 @@ function colourAt(t) {
 }
 
 function render() {
+  renderBoard();
   els.forEach((e, t) => {
     const c = colourAt(t);
     e.setAttribute("fill", c);

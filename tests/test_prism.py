@@ -100,3 +100,11 @@ class Web(unittest.TestCase):
                 len(starts), 2 * len(p["faces"]) - 2 * (n == 2)
             )
             self.assertEqual(len(set(starts)), len(starts))
+
+    def test_numbers(self):
+        for n in range(2, 9):
+            p = puzzle(n)
+            refs = {r[1] for r in p["refs"]}
+            self.assertEqual(len(refs), 5 * n)
+            for t, k in enumerate(p["num"]):
+                self.assertEqual(k == 0, t in refs)
