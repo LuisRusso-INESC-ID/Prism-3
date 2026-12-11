@@ -16,7 +16,9 @@ The Android app, with the same page, is in the releases.
 * `twophase.py`, `counting.py`: bounds for the whole puzzle.
 * `export.py`, `ida.c`: optimal solver for the triangular prism.
 * `export_coset.py`, `symmetry.py`, `coset.c`: coset search that
-  bounds every position of the triangular prism by 16 moves.
+  bounds every position of the triangular prism by 16 face turns
+  and, with `ida.c` on the few leftover positions, by 18 quarter
+  turns (`results/coset/finalq.txt`, `hardq.txt`).
 * `cylinder.py`: exact distances of the 2-gonal prism, the
   impossible cylinder.
 * `flat.py`: the flat diagrams of the paper, drawn as in the

@@ -347,14 +347,14 @@ static int bound(void)
 static const int hmove[NH] = {0, 1, 2, 3, 5, 8, 11};
 static const int hinv[NH] = {1, 0, 3, 2, 4, 5, 6};
 
-/* Print the positions h r of the coset whose bound is the largest,
- * where y = h^-1 is a node at the last level, at most cap of them.
+/* Print the positions h r of the coset whose bound is at least
+ * min, where y = h^-1 is a node at such a level, at most cap.
  */
-static int dump(int last, FILE *out, int cap)
+static int dump(int min, FILE *out, int cap)
 {
     int printed = 0;
     for (int y = 0; y < HORDER && printed < cap; y++) {
-        if (hd[y] != last)
+        if (hd[y] == 0xff || hd[y] < min)
             continue;
         /* y = g_1 ... g_k from the identity, so y^-1 is the word
          * g_k^-1 ... g_1^-1, applied before r */
@@ -387,7 +387,7 @@ static void run_one(int c, int slack, long *hist, FILE *out,
         fflush(out);
     }
     if (hard && b >= hardmin)
-        dump(b, hard, hardcap);
+        dump(hardmin, hard, hardcap);
 }
 
 int main(int argc, char **argv)
